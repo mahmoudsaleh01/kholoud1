@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GlimmeraClinic</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            direction: rtl;
+            background-color: #FFB6C1; /* لون خلفية وردي بينك */
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-bottom: 20px;
+            background-color: white; /* خلفية الجدول بيضاء للتباين */
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+            height: 50px; /* زيادة ارتفاع كل خلية في الصف */
+            vertical-align: middle; /* توسيط المحتوى رأسيًا */
+        }
+        th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+        input, textarea {
+            width: 100%;
+            border: none;
+            text-align: center;
+            padding: 5px;
+            box-sizing: border-box;
+            height: 100%; /* ليملأ الخلية بالكامل */
+            resize: none; /* منع تغيير الحجم يدويًا */
+            overflow-wrap: break-word; /* كسر الكلمات الطويلة */
+            white-space: pre-wrap; /* الحفاظ على المسافات والسطور */
+            word-wrap: break-word; /* دعم قديم لكسر الكلمات */
+        }
+        input:focus, textarea:focus {
+            outline: none;
+            background-color: #f9f9f9;
+        }
+        textarea {
+            font-family: inherit; /* استخدام نفس خط الصفحة */
+            line-height: 1.2; /* تحسين الارتفاع للسطور المتعددة */
+        }
+        .total-row {
+            background-color: #e6f3ff;
+            font-weight: bold;
+        }
+        .total-cell {
+            background-color: #e6f3ff;
+        }
+        /* تعديل عرض الأعمدة */
+        th:nth-child(1), td:nth-child(1) { width: 18%; } /* الاسم */
+        th:nth-child(2), td:nth-child(2) { width: 13%; } /* التاريخ */
+        th:nth-child(3), td:nth-child(3) { width: 30%; } /* الجلسة - أكبر */
+        th:nth-child(4), td:nth-child(4) { width: 10%; } /* الديبوزت - أصغر */
+        th:nth-child(5), td:nth-child(5) { width: 10%; } /* المبلغ الكلي - أصغر */
+        th:nth-child(6), td:nth-child(6) { width: 20%; } /* العمليات */
+        .total-row td:nth-child(1) { width: 67%; } /* الإجمالي يغطي الأعمدة الأربعة الأولى */
+        .total-row td:nth-child(6) { width: 20%; } /* عمود العمليات فارغ */
+        button {
+            padding: 5px 10px;
+            margin: 2px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .edit-btn {
+            background-color: #2196F3;
+            color: white;
+        }
+        .edit-btn:hover {
+            background-color: #0b7dda;
+        }
+        .delete-btn {
+            background-color: #f44336;
+            color: white;
+        }
+        .delete-btn:hover {
+            background-color: #da190b;
+        }
+        #addRowBtn {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+        }
+        #addRowBtn:hover {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <h1>Glimmera Clinic</h1>
+    <button id="addRowBtn">إضافة</button>
+    <table id="dataTable">
+        <thead>
+            <tr>
+                <th>الاسم</th>
+                <th>التاريخ</th>
+                <th>الجلسة</th>
+                <th>الديبوزت</th>
+                <th>المبلغ الكلي</th>
+                <th>العمليات</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- الصفوف ستُضاف هنا بواسطة JavaScript -->
+        </tbody>
+        <tfoot>
+            <tr class="total-row">
+                <td colspan="4" class="total-cell">الإجمالي:</td>
+                <td id="totalAmount" class="total-cell">0</td>
+                <td class="total-cell"></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <script>
+        let rowIndex = 0; // مؤشر الصف الحالي
+
+        // حفظ البيانات في localStorage
+        function saveData() {
+            const data = [];
+            const rows = document.querySelectorAll('#dataTable tbody tr');
+            rows.forEach(row => {
+                const inputs = row.querySelectorAll('input, textarea');
+                data.push({
+                    name: inputs[0].value,
+                    date: inputs[1].value,
+                    session: inputs[2].value,
+                    deposit: inputs[3].value,
+                    total: inputs[4].value
+                });
+            });
+            localStorage.setItem('tableData', JSON.stringify(data));
+        }
+
+        // تحميل البيانات من localStorage
+        function loadData() {
+            const savedData = localStorage.getItem('tableData');
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                const tbody = document.querySelector('#dataTable tbody');
+                tbody.innerHTML = ''; // مسح الصفوف الحالية
+                data.forEach((item, index) => {
+                    const newRow = document.createElement('tr');
+                    newRow.innerHTML = `
+                        <td><textarea data-col="name" data-row="${index}" onkeydown="handleKeyDown(event, this)" oninput="updateTotalAndSave()">${item.name || ''}</textarea></td>
+                        <td><input type="date" data-col="date" data-row="${index}" value="${item.date || ''}" onkeydown="handleKeyDown(event, this)" oninput="updateTotalAndSave()"></td>
+                        <td><textarea data-col="session" data-row="${index}" onkeydown="handleKeyDown(event, this)" oninput="updateTotalAndSave()">${item.session || ''}</textarea></td>
+                        <td><input type="number" data-col="deposit" data-row="${index}" value="${item.deposit || ''}" onkeydown="handleKeyDown(event, this)" oninput="updateTotalAndSave()"></td>
+                        <td><input type="number" data-col="total" data-row="${index}" value="${item.total || ''}" onkeydown="handleKeyDown(event, this)" oninput="updateTotalAndSave()"></td>
+                        <td>
+                            <button class="edit-btn" onclick="editRow(${index})">تعديل</button>
+                            <button class="delete-btn" onclick="deleteRow(${index})">حذف</button>
+                        </td>
+                    `;
+                    tbody.appendChild(newRow);
+                });
+                rowIndex = data.length; // تحديث المؤشر للصف التالي
+                updateTotal(); // حساب الإجمالي بعد التحميل
+            } else {
+                addRow(); // إذا مفيش بيانات، أضف صف فارغ
+            }
+        }
+
+        // إضافة صف جديد
+        function addRow() {
+            const tbody = document.querySelector('#dataTable tbody');
+            const newRow = document.createElement('tr');
+            newRow.innerHTML = `
+                <td><textarea data-col="name" data-row="${rowIndex}" onkeydown="handleKeyDown(event, this)" oninput="updateTotalAndSave()"></textarea></td>
+                <td><input type="date" data-col="date" data-row="${rowIndex}" onkeydown="handleKeyDown(event, this)" oninput="updateTotalAndSave()"></td>
+                <td><textarea data-col="session" data-row="${rowIndex}" onkeydown="handleKeyDown(event, this)" oninput="updateTotalAndSave()"></textarea></td>
+                <td><input type="number" data-col="deposit" data-row="${rowIndex}" onkeydown="handleKeyDown(event, this)" oninput="updateTotalAndSave()"></td>
+                <td><input type="number" data-col="total" data-row="${rowIndex}" onkeydown="handleKeyDown(event, this)" oninput="updateTotalAndSave()"></td>
+                <td>
+                    <button class="edit-btn" onclick="editRow(${rowIndex})">تعديل</button>
+                    <button class="delete-btn" onclick="deleteRow(${rowIndex})">حذف</button>
+                </td>
+            `;
+            tbody.appendChild(newRow);
+            rowIndex++;
+            // التركيز على الخلية الأولى في الصف الجديد
+            newRow.querySelector('textarea').focus();
+            saveData(); // حفظ بعد الإضافة
+        }
+
+        // تعديل الصف (التركيز على الخلية الأولى)
+        function editRow(rowNum) {
+            const row = document.querySelector(`tr:has([data-row="${rowNum}"])`);
+            if (row) {
+                const firstInput = row.querySelector('[data-col="name"]');
+                if (firstInput) {
+                    firstInput.focus();
+                }
+            }
+            updateTotal();
+        }
+
+        // حذف الصف
+        function deleteRow(rowNum) {
+            const row = document.querySelector(`tr:has([data-row="${rowNum}"])`);
+            if (row) {
+                row.remove();
+                // إعادة ترقيم الصفوف اللاحقة (اختياري، لكن للبساطة نعيد تحميل للترقيم)
+                saveData(); // حفظ بعد الحذف
+                loadData(); // إعادة تحميل لإعادة الترقيم
+            }
+        }
+
+        // التعامل مع ضغط المفاتيح (Enter للانتقال للخلية التالية)
+        function handleKeyDown(event, currentInput) {
+            if (event.key === 'Enter' && !event.shiftKey) { // Enter بدون Shift للانتقال، Shift+Enter لسطر جديد
+                event.preventDefault();
+                const currentRow = parseInt(currentInput.dataset.row);
+                const currentCol = currentInput.dataset.col;
+                const columns = ['name', 'date', 'session', 'deposit', 'total'];
+                const currentColIndex = columns.indexOf(currentCol);
+
+                if (currentColIndex < columns.length - 1) {
+                    // الانتقال إلى العمود التالي في نفس الصف
+                    const nextInput = currentInput.parentElement.parentElement.querySelector(`[data-col="${columns[currentColIndex + 1]}"]`);
+                    if (nextInput) {
+                        nextInput.focus();
+                    }
+                } else {
+                    // الانتقال إلى بداية الصف التالي، أو إضافة صف جديد إذا كان آخر صف
+                    const nextRow = currentInput.parentElement.parentElement.nextElementSibling;
+                    if (nextRow && nextRow.querySelector('input, textarea')) {
+                        const nextInput = nextRow.querySelector('[data-col="name"]');
+                        if (nextInput) {
+                            nextInput.focus();
+                        }
+                    } else {
+                        addRow();
+                    }
+                }
+            }
+            // إذا كان Shift+Enter، يسمح بإضافة سطر جديد في textarea
+        }
+
+        // حساب الإجمالي و الحفظ
+        function updateTotalAndSave() {
+            updateTotal();
+            saveData();
+        }
+
+        // حساب الإجمالي للعمود الخامس (المبلغ الكلي)
+        function updateTotal() {
+            let total = 0;
+            const totalInputs = document.querySelectorAll('input[data-col="total"]');
+            totalInputs.forEach(input => {
+                const value = parseFloat(input.value) || 0;
+                total += value;
+            });
+            document.getElementById('totalAmount').textContent = total.toFixed(2);
+        }
+
+        // تحميل البيانات عند تحميل الصفحة
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+            // ربط الزر بإضافة الصف
+            document.getElementById('addRowBtn').addEventListener('click', addRow);
+        });
+    </script>
+</body>
+</html>
